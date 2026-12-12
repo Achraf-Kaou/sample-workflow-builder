@@ -16,7 +16,7 @@ RUN apt-get update \
       ca-certificates \
       curl \
       gnupg \
-      docker.io \
+      docker-cli \
  && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
  && apt-get install -y --no-install-recommends \
       nodejs \
