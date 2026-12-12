@@ -32,6 +32,8 @@ const runMigrations = async () => {
     console.error('Error running migrations:', error);
     process.exit(1);
   }
+
+  console.log('Migration process completed.');
 };
 
 runMigrations();
