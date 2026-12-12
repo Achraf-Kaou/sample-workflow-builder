@@ -1,0 +1,42 @@
+# ---------------------------------------------------------------------------
+# CI locale : Jenkins.
+# - Jenkins rejoint les réseaux "cinet" (interne CI) et "minikube"
+#   (créé par Minikube) pour pouvoir déployer.
+# - container_name: jenkins est OBLIGATOIRE : le Jenkinsfile utilise
+#   `docker run --volumes-from jenkins` pour retrouver le workspace.
+# - user: root pour lire /var/run/docker.sock et faire --volumes-from.
+# ---------------------------------------------------------------------------
+name: workflow-ci
+
+services:
+  jenkins:
+    build:
+      context: .
+    container_name: jenkins
+    user: root
+    ports:
+      - "8081:8080"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      # Docker-outside-of-Docker : les builds tournent sur le démon hôte.
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      cinet:
+      # IP fixe : 192.168.49.2 est réservé au conteneur "minikube".
+      # Sans cela, au redémarrage Jenkins peut prendre .2 avant minikube
+      # et `minikube start` échoue avec "Address already in use".
+      minikube:
+        ipv4_address: 192.168.49.3
+    restart: unless-stopped
+
+networks:
+  # Réseau interne nommé explicitement : le pipeline fait --network cinet.
+  cinet:
+    name: cinet
+  # Réseau Docker créé par `minikube start --driver=docker`.
+  minikube:
+    name: minikube
+    external: true
+
+volumes:
+  jenkins_home:

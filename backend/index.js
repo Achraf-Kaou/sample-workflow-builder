@@ -1,17 +1,64 @@
-const express = require('express');
 const dotenv = require('dotenv');
+
+// Charger .env AVANT tout module qui lit process.env (notamment db/queries.js,
+// qui construit la chaîne de connexion Postgres au moment de son import).
+dotenv.config();
+
+const express = require('express');
+const client = require('prom-client');
 const queries = require('./db/queries.js');
 const { executeWorkflow } = require('./services/workflowExecutor.js');
-
-dotenv.config();
 
 const app = express();
 const port = process.env.PORT || 3001;
 
 app.use(express.json());
 
+// ---------------------------------------------------------------------------
+// Observabilité Prometheus.
+// - métriques process/node par défaut (CPU, mémoire, event loop, GC...) ;
+// - histogramme de la durée des requêtes HTTP, labellisé par route/statut.
+// Impact volontairement minimal : un middleware et un endpoint exposé sur /metrics.
+// ---------------------------------------------------------------------------
+client.collectDefaultMetrics();
+
+const httpRequestDuration = new client.Histogram({
+  name: 'http_request_duration_seconds',
+  help: 'Durée des requêtes HTTP en secondes',
+  labelNames: ['method', 'route', 'status_code'],
+  buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5],
+});
+
+app.use((req, res, next) => {
+  const done = httpRequestDuration.startTimer();
+  res.on('finish', () => {
+    // req.route est défini après routage : on évite ainsi les IDs dans les labels.
+    const route = (req.route && req.route.path) || req.path;
+    done({ method: req.method, route, status_code: String(res.statusCode) });
+  });
+  next();
+});
+
+app.get('/metrics', async (req, res) => {
+  try {
+    res.set('Content-Type', client.register.contentType);
+    res.end(await client.register.metrics());
+  } catch (error) {
+    console.error('API Error generating metrics:', error);
+    res.status(500).send('metrics error');
+  }
+});
+
 app.get('/', (req, res) => {
   res.send('Workflow Builder Backend');
+});
+
+// Sonde de santé légère (sans accès à la base) pour Docker et Kubernetes.
+// On ne teste volontairement pas Postgres ici : la readiness Kubernetes gère
+// la dépendance DB séparément, et une liveness ne doit pas redémarrer le pod
+// à cause d'une base momentanément indisponible.
+app.get('/healthz', (req, res) => {
+  res.status(200).json({ status: 'ok' });
 });
 
 // Workflows API
@@ -253,6 +300,13 @@ app.post('/api/workflows/:workflowId/execute', async (req, res) => {
 });
 
 
-app.listen(port, () => {
-  console.log(`Server listening at http://localhost:${port}`);
-});
+// On n'écoute que si le fichier est exécuté directement (node index.js).
+// Export de l'app pour les tests unitaires : le test démarre un serveur
+// éphémère sans effet de bord sur le port applicatif.
+if (require.main === module) {
+  app.listen(port, () => {
+    console.log(`Server listening at http://localhost:${port}`);
+  });
+}
+
+module.exports = app;
