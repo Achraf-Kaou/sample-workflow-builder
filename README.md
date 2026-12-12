@@ -5,7 +5,7 @@ aaaaaaaaaaaaaaaaaaaaaa
 Ce dépôt contient un pipeline **DevOps** académique et réutilisable :
 conteneurisation (Docker/Compose), déploiement 3-tiers sur **Kubernetes
 (Minikube)**, CI/CD **Jenkins** (tests, build, push, déploiement).
-
+aaaaaaaaaaaaaaa
 - **Démarrage rapide :** `make minikube-up`, `make k8s-apply`, `make ci-up`,
   `make status`.
 - **Guide Lab 5 (lancement, Jenkins, démos) :** [`RECAP.md`](RECAP.md)
