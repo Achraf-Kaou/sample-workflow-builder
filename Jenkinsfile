@@ -1,4 +1,4 @@
-/pipeline {
+pipeline {
   agent any
 
   options {
@@ -18,7 +18,7 @@
   stages {
     stage('Tests') {
       steps {
-        sh 'cd backend && npm ci && npm test'
+        sh 'cd backend && npm test'
       }
     }
 
